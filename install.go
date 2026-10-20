@@ -156,7 +156,14 @@ func (p *progress) get() (done, total int64, what string, finished bool, err err
 }
 
 // install copies each chosen component into its folder, then saves the choices and sets up the updater.
-func install(st state, p *progress) error {
+// Every install, the window's too, adds to install.log beside the install state.
+func install(st state, p *progress) (err error) {
+	defer logTo("install.log")()
+	defer func() {
+		if err != nil {
+			log.Printf("install failed: %v", err)
+		}
+	}()
 	if pay == nil {
 		return errors.New("this build has no payload")
 	}
@@ -213,6 +220,13 @@ func install(st state, p *progress) error {
 		if j.t.Shortcut != "" {
 			if err := shortcut(j.t.Shortcut, installed); err != nil {
 				return err
+			}
+		}
+		// macOS keeps a cache of Audio Units that a new or replaced one does not reach until its
+		// registrar restarts; it comes back on the next host's scan.
+		if runtime.GOOS == "darwin" && strings.HasSuffix(installed, ".component") {
+			if err := run("killall", "-9", "AudioComponentRegistrar"); err != nil {
+				log.Print(err) // not running, which is fine
 			}
 		}
 	}
@@ -416,7 +430,10 @@ func shortcut(name, target string) error {
 		if err != nil {
 			return err
 		}
-		entry := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=%s\nExec=\"%s\"\nIcon=%s\nTerminal=false\n", name, target, man.Product.ID)
+		// StartupWMClass ties the running app's window (its WM_CLASS is the product id) to this entry, so a
+		// dock shows the entry's icon for it.
+		entry := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=%s\nExec=\"%s\"\nIcon=%s\nTerminal=false\nStartupWMClass=%s\nCategories=AudioVideo;Audio;Midi;\n",
+			name, target, man.Product.ID, man.Product.ID)
 		return writeFile(file, []byte(entry), 0o644)
 	}
 	return nil

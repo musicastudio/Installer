@@ -7,9 +7,11 @@ import (
 	"image/color"
 	_ "image/png"
 	"math"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -265,6 +267,46 @@ func (g *game) chosen() []*component {
 		}
 	}
 	return out
+}
+
+// homeNote names the chosen folders inside the home folder, which a file browser hides (~/Library on
+// macOS, the dot folders on Linux), as words that wrap in a narrow column: " They are in your home folder
+// under Library > Audio > Plug-Ins: CLAP, VST3 and Components." Empty when none is there.
+func homeNote(home string, comps []*component, dirs map[string]string) string {
+	var rels [][]string
+	for _, c := range comps {
+		r, err := filepath.Rel(home, dirs[c.ID])
+		if home == "" || err != nil || r == "." || !filepath.IsLocal(r) {
+			continue
+		}
+		rels = append(rels, strings.Split(r, string(filepath.Separator)))
+	}
+	if len(rels) == 0 {
+		return ""
+	}
+	n := len(rels[0]) - 1 // the parts every folder shares, short of its own name
+	for _, r := range rels[1:] {
+		n = min(n, len(r)-1)
+		for i := 0; i < n; i++ {
+			if r[i] != rels[0][i] {
+				n = i
+			}
+		}
+	}
+	var names []string
+	for _, r := range rels {
+		if s := strings.Join(r[n:], " > "); !slices.Contains(names, s) {
+			names = append(names, s)
+		}
+	}
+	list := names[len(names)-1]
+	if len(names) > 1 {
+		list = strings.Join(names[:len(names)-1], ", ") + " and " + list
+	}
+	if n == 0 {
+		return " They are in your home folder: " + list + "."
+	}
+	return " They are in your home folder under " + strings.Join(rels[0][:n], " > ") + ": " + list + "."
 }
 
 func (g *game) failed() error {
@@ -739,7 +781,11 @@ func (g *game) Draw(screen *ebiten.Image) {
 	if st.Type == "finish" {
 		if err != nil {
 			title, intro = "failed.", err.Error()
-		} else if st.Box {
+		} else if !g.removing {
+			home, _ := os.UserHomeDir()
+			intro += homeNote(home, g.chosen(), g.dirs)
+		}
+		if err == nil && st.Box {
 			introW = 170 // a column beside the box
 		}
 	}

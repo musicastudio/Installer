@@ -20,6 +20,8 @@ Beside a local FSVR build (`../FSVR/bin`) that makes `dist/FSVR-Windows-Installe
 
 The updater never asks GitHub. It reads `https://musica.studio/updates/<product>/latest.json`, `{"version": "0.5.0", "sha256": {"<setup>": "<hash>"}}`, downloads the setup for its OS from `<version>/<setup>` beside it, and refuses it unless its SHA-256 is the one the manifest names. The server fills that folder from the product's GitHub releases, checking each file against the digest GitHub records, so a release reaches users only once musica.studio has taken it, and a review step can sit in between.
 
+Every install, from the window or silent, adds to `install.log` beside the install state (`<Program Files>/musica.studio/<product>` on Windows, the user's config folder elsewhere), and the updater writes `update.log` there.
+
 ## Font
 
 The window draws in Analog Whispers, a licensed font that stays out of this repository. `build.sh` cuts it to ASCII and scrambles it into `payload/font.bin` when `Analog Whispers.ttf` is present; without it the installer draws in Go Mono.

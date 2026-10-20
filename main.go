@@ -9,6 +9,7 @@ import (
 	"encoding/xml"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"math/rand/v2"
 	"os"
@@ -206,13 +207,23 @@ func main() {
 }
 
 // logToFile sends the log next to the install state, since silent runs have nowhere to show it.
-func logToFile() {
+// It grows a line or two per login; rotate it if that ever matters.
+func logToFile() { logTo("update.log") }
+
+// logTo copies the log into a file next to the install state until the func it returns runs.
+func logTo(name string) func() {
 	dir := dataDir()
 	if os.MkdirAll(dir, 0o755) != nil {
-		return
+		return func() {}
 	}
-	// grows a line or two per login; rotate it if that ever matters
-	if f, err := os.OpenFile(filepath.Join(dir, "update.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
-		log.SetOutput(f)
+	f, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return func() {}
+	}
+	prev := log.Writer()
+	log.SetOutput(io.MultiWriter(prev, f))
+	return func() {
+		log.SetOutput(prev)
+		f.Close()
 	}
 }

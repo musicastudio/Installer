@@ -104,3 +104,25 @@ func TestDownload(t *testing.T) {
 		}
 	}
 }
+
+// TestHomeNote names the folders inside home by what they share, and leaves the others out.
+func TestHomeNote(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "me")
+	comps := []*component{{ID: "a"}, {ID: "b"}, {ID: "c"}, {ID: "d"}}
+	in := func(p ...string) string { return filepath.Join(append([]string{home}, p...)...) }
+	for _, c := range []struct {
+		dirs map[string]string
+		want string
+	}{
+		{map[string]string{"a": in("Library", "Audio", "Plug-Ins", "CLAP"), "b": in("Library", "Audio", "Plug-Ins", "VST3"), "c": in("Library", "Audio", "Plug-Ins", "Components"), "d": t.TempDir()},
+			" They are in your home folder under Library > Audio > Plug-Ins: CLAP, VST3 and Components."},
+		{map[string]string{"a": in(".vst3"), "b": in(".clap"), "c": in(".local", "bin")},
+			" They are in your home folder: .vst3, .clap and .local > bin."},
+		{map[string]string{"a": in(".vst3"), "b": in(".vst3")}, " They are in your home folder: .vst3."},
+		{map[string]string{"a": t.TempDir()}, ""},
+	} {
+		if got := homeNote(home, comps, c.dirs); got != c.want {
+			t.Errorf("homeNote = %q, want %q", got, c.want)
+		}
+	}
+}
