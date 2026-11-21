@@ -26,6 +26,10 @@ Every install, from the window or silent, adds to `install.log` beside the insta
 
 The window draws in Analog Whispers, a licensed font that stays out of this repository. `build.sh` cuts it to ASCII and scrambles it into `payload/font.bin` when `Analog Whispers.ttf` is present; without it the installer draws in Go Mono.
 
+## AI use disclosure
+
+Installer was built using [Claude Code](https://claude.com/claude-code) with Claude Opus 5.5.
+
 ## Licence
 
 GPLv3 ([LICENSE](LICENSE)). `product/LICENSE` is the product's own licence, shown on the licence step.
