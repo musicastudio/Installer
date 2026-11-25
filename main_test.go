@@ -27,6 +27,29 @@ func TestNewer(t *testing.T) {
 	}
 }
 
+// TestToOwn: a folder another installer left unwritable is handed back with the folders made below it,
+// one the setup can write in needs nothing, and nothing outside home is touched.
+func TestToOwn(t *testing.T) {
+	home := t.TempDir()
+	plug := filepath.Join(home, "Library", "Plug-Ins")
+	if err := os.MkdirAll(plug, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(plug, "VST3", "Sub")
+	lockedPlug := func(d string) bool { return d != plug }
+	got := toOwn(dir, home, lockedPlug)
+	want := []string{dir, filepath.Join(plug, "VST3"), plug}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
+		t.Errorf("toOwn with Plug-Ins locked = %q, want %q", got, want)
+	}
+	if got := toOwn(dir, home, writable); got != nil {
+		t.Errorf("toOwn with Plug-Ins writable = %q, want nil", got)
+	}
+	if got := toOwn(filepath.Join(t.TempDir(), "VST3"), home, lockedPlug); got != nil {
+		t.Errorf("toOwn outside home = %q, want nil", got)
+	}
+}
+
 // TestInstall runs a small payload through install under a temp root, twice, as an update would.
 func TestInstall(t *testing.T) {
 	man = loadManifest()

@@ -196,6 +196,11 @@ func install(st state, p *progress) (err error) {
 	for _, j := range jobs {
 		what := j.c.Name + "  " + filepath.Join(j.dir, path.Base(j.t.From))
 		log.Printf("installing %s", what)
+		if root == "" {
+			if err := ownFolder(j.dir); err != nil {
+				return err
+			}
+		}
 		parent := j.t.From[:strings.LastIndex(j.t.From, "/")+1] // "VST3/" of "VST3/FSVR.vst3"
 		for _, f := range j.files {
 			rel := strings.TrimSuffix(f.Name[len(parent):], "/")
@@ -335,6 +340,39 @@ func moveAside(dir string) {
 	if os.Rename(self, tmp) == nil {
 		deleteOnReboot(tmp)
 	}
+}
+
+// toOwn is what has to change owner for this setup to make dir below stop (the user's home, or on Windows
+// the drive): dir and the missing folders above it, then the existing folder they go in, when this setup
+// cannot write there. Nil when it can make dir as things are, and for a dir outside stop.
+func toOwn(dir, stop string, writable func(string) bool) []string {
+	stop = strings.TrimSuffix(stop, string(filepath.Separator))
+	if !strings.HasPrefix(dir, stop+string(filepath.Separator)) {
+		return nil
+	}
+	var out []string
+	for d := dir; d != stop && filepath.Dir(d) != d; d = filepath.Dir(d) {
+		if _, err := os.Stat(d); err != nil {
+			out = append(out, d)
+			continue
+		}
+		if writable(d) {
+			return nil
+		}
+		return append(out, d)
+	}
+	return nil
+}
+
+// writable is whether this setup can make a file in dir, the test every OS answers the same way.
+func writable(dir string) bool {
+	f, err := os.CreateTemp(dir, ".setup-*")
+	if err != nil {
+		return false
+	}
+	f.Close()
+	os.Remove(f.Name())
+	return true
 }
 
 func extract(f *zip.File, dst string) error {

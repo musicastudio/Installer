@@ -4,6 +4,8 @@ The musica.studio installer: one Go program that draws its own window (Ebitengin
 
 `product/installer.xml` is the whole product: its name and version, the steps the window walks through, each format's files and where they go per OS, and the update feed. `payload/payload.zip` carries the files and is packed at build time from a folder in the layout of FSVR's `bin/`.
 
+A plug-in folder another installer left owned by root (a macOS `.pkg`, or something run with `sudo` on Linux) is given back to the user before the install: the setup asks for an administrator once, through macOS's own prompt or `pkexec`, and changes the owner of that folder alone, not of what is in it. On Windows the setup already runs as an administrator, and a folder that still refuses it is taken for the Administrators group the same way.
+
 ## Building
 
 Needs Go (the version in `go.mod`). Windows and macOS cross-compile from any host; Linux needs cgo and the X11 and GL headers, so it builds on Linux, or in Docker from anywhere else.
