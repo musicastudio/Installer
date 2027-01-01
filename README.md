@@ -14,13 +14,25 @@ Needs Go (the version in `go.mod`). Windows and macOS cross-compile from any hos
 ./build.sh
 ```
 
-Beside a local FSVR build (`../FSVR/bin`) that makes `dist/FSVR-Windows-Installer.exe`. `BIN_MACOS` and `BIN_LINUX` name folders for the other two, and `VERSION` overrides the product version; `build.sh` says the rest. `go test .` runs an install and uninstall under a temporary root, and checks that the updater refuses a download whose hash does not match.
+Beside a local FSVR build (`../FSVR/bin`) that makes `dist/FSVR-Windows-Installer.exe`. `BIN_MACOS` and `BIN_LINUX` name folders for the other two, and `VERSION` overrides the product version; `build.sh` says the rest. `go test .` runs an install and uninstall under a temporary root, checks that the updater refuses a download whose hash does not match, and gets sound packs from a server that fails in every way it can.
 
 `-root <folder>` installs under that folder instead of the real locations and registers nothing, for trying a build without touching the machine.
 
 ## Updates
 
 The updater never asks GitHub. It reads `https://musica.studio/updates/<product>/latest.json`, `{"version": "0.5.0", "sha256": {"<setup>": "<hash>"}}`, downloads the setup for its OS from `<version>/<setup>` beside it, and refuses it unless its SHA-256 is the one the manifest names. The server fills that folder from the product's GitHub releases, checking each file against the digest GitHub records, so a release reaches users only once musica.studio has taken it, and a review step can sit in between.
+
+## Sound packs
+
+Before it copies anything, the setup asks `https://musica.studio/packs/v1/` which sound packs this version of the product should have on this OS, and downloads the ones that are missing or differ. The requests and answers are those of `spec/download.md` in [synp](https://github.com/WouterVanNifterick/synp). `<packs>` in `installer.xml` names the server and the folder the packs go in: the install folder on Windows, which every user can read and only an administrator can change, and a folder in the user's home elsewhere.
+
+A pack is downloaded beside its place and only put there once its size and SHA-256 are right, so a download that fails leaves the pack that was there. A failed one is tried three times. `packs.json` in that folder lists what the setup put there, which is all it ever replaces or removes.
+
+- **New install:** without the packs it goes on. If the product needs them (`required="true"`) the last step says they are missing and offers to try again.
+- **Silent update:** if the new version needs packs that are not there and cannot be had, it changes nothing and waits for the next login.
+- **At each login:** the updater also gets packs that are missing or newer, without a new release of the product.
+
+## Logs
 
 Every install, from the window or silent, adds to `install.log` beside the install state (`<Program Files>/musica.studio/<product>` on Windows, the user's config folder elsewhere), and the updater writes `update.log` there.
 

@@ -43,7 +43,7 @@ func (r rect) has(x, y float64) bool { return x >= r.x && x < r.x+r.w && y >= r.
 var (
 	closeBox = rect{596, 14, 32, 32}
 	btnBox   = rect{btnX, btnY, btnW, btnH}
-	backBox  = rect{left, btnY, 80, btnH}
+	backBox  = rect{left, btnY, 104, btnH}
 	licBox   = rect{left, bodyY, right - left, 228}
 	optBox   = rect{left, bodyY, right - left, 88}
 )
@@ -314,11 +314,14 @@ func (g *game) failed() error {
 	return err
 }
 
-// back is the link at the bottom left: back. to the step before, or on the box, uninstall. when
-// there is an install to remove. An empty label means none.
+// back is the link at the bottom left: back. to the step before, on the box, uninstall. when there is
+// an install to remove, and on the last step, try again. when the sounds are missing. An empty label
+// means none.
 func (g *game) back() (string, func()) {
 	t := g.cur().Type
 	switch {
+	case t == "finish" && !g.removing && g.failed() == nil && g.prog.lacksSounds():
+		return "try again.", func() { g.to = g.step - 1 } // installs once more, packs and all
 	case t == "progress" || t == "finish":
 	case g.step > 0:
 		return "back.", func() { g.to = g.step - 1 }
@@ -371,6 +374,10 @@ func (g *game) primary() {
 
 func (g *game) enter(n int) {
 	g.step, g.to, g.stepAt, g.focus, g.scroll = n, n, g.t, -1, 0
+	if g.cur().Type == "progress" {
+		g.prog.reset()
+		g.bar = 0
+	}
 	if g.cur().Type == "progress" && g.removing {
 		go func() { g.prog.finish(uninstall(&g.prog)) }()
 	} else if g.cur().Type == "progress" {
@@ -781,6 +788,8 @@ func (g *game) Draw(screen *ebiten.Image) {
 	if st.Type == "finish" {
 		if err != nil {
 			title, intro = "failed.", err.Error()
+		} else if !g.removing && g.prog.lacksSounds() {
+			intro = man.Packs.Missing
 		} else if !g.removing {
 			home, _ := os.UserHomeDir()
 			intro += homeNote(home, g.chosen(), g.dirs)

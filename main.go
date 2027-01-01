@@ -39,6 +39,16 @@ type manifest struct {
 			Name string `xml:",chardata"`
 		} `xml:"asset"`
 	} `xml:"updates"`
+	Packs struct {
+		URL      string `xml:"url,attr"`      // the pack server, see packs.go
+		Product  string `xml:"product,attr"`  // what it calls this product
+		Required bool   `xml:"required,attr"` // the product has no sounds without them
+		Missing  string `xml:"missing,attr"`  // what the last step says when they could not be had
+		Folders  []struct {
+			OS string `xml:"os,attr"`
+			To string `xml:"to,attr"`
+		} `xml:"folder"`
+	} `xml:"packs"`
 	Steps     []step `xml:"step"`
 	Uninstall struct {
 		Steps []step `xml:"step"`
@@ -165,7 +175,7 @@ func (m *manifest) asset() string {
 func main() {
 	flag.StringVar(&root, "root", "", "install under this folder instead of the real locations and register nothing (testing)")
 	silent := flag.Bool("silent", false, "install with no window, reusing the last install's choices")
-	update := flag.Bool("update", false, "install the version musica.studio offers, silently, if it is newer")
+	update := flag.Bool("update", false, "install the version musica.studio offers, silently, if it is newer, and the sound packs that are missing or newer")
 	remove := flag.Bool("uninstall", false, "remove what the last install put down (with -silent, no window)")
 	packOS := flag.String("pack", "", "build step: -pack <goos> <build folder> <out.zip> zips that OS's targets")
 	seal := flag.Bool("seal", false, "build step: -seal <font.ttf> <out> scrambles the font for embedding")
