@@ -53,6 +53,7 @@ func TestToOwn(t *testing.T) {
 // TestInstall runs a small payload through install under a temp root, twice, as an update would.
 func TestInstall(t *testing.T) {
 	man = loadManifest()
+	man.Packs.URL = "" // packs_test.go has the sound packs
 	var buf bytes.Buffer
 	z := zip.NewWriter(&buf)
 	for _, name := range []string{"VST3/FSVR.vst3/Contents/bin/FSVR", "VST3/FS1R.emu.vst3/stale", "CLAP/FSVR.clap"} {

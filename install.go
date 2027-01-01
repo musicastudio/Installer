@@ -132,6 +132,7 @@ type progress struct {
 	what        string
 	err         error
 	finished    bool
+	noSounds    bool // installed, but without packs it needs
 }
 
 func (p *progress) set(done, total int64, what string) {
@@ -155,8 +156,24 @@ func (p *progress) get() (done, total int64, what string, finished bool, err err
 	return p.done, p.total, p.what, p.finished, p.err
 }
 
-// install copies each chosen component into its folder, then saves the choices and sets up the updater.
-// Every install, the window's too, adds to install.log beside the install state.
+// reset makes p ready for another go.
+func (p *progress) reset() {
+	p.mu.Lock()
+	p.done, p.total, p.what, p.err, p.finished, p.noSounds = 0, 0, "", nil, false, false
+	p.mu.Unlock()
+}
+
+func (p *progress) lacksSounds() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.noSounds
+}
+
+// install gets the sound packs, copies each chosen component into its folder, then saves the choices and
+// sets up the updater. Every install, the window's too, adds to install.log beside the install state.
+// Without the packs it goes on: the window (p) says so, and the updater tries again at each login. Only a
+// silent update to a version that needs them stops before it changes anything, since the version there
+// may have its sounds built in; the updater runs it again at the next login.
 func install(st state, p *progress) (err error) {
 	defer logTo("install.log")()
 	defer func() {
@@ -192,7 +209,18 @@ func install(st state, p *progress) (err error) {
 		jobs = append(jobs, job{c, t, rooted(dir), files})
 	}
 
-	var done int64
+	done, missing := syncPacks(func(got, packs int64, what string) { p.set(got, packs+total, what) })
+	total += done
+	if missing && man.Packs.Required {
+		if _, err := loadState(); err == nil && p == nil {
+			return errors.New("the sound packs could not be downloaded, so this waits for the next login")
+		}
+		if p != nil {
+			p.mu.Lock()
+			p.noSounds = true
+			p.mu.Unlock()
+		}
+	}
 	for _, j := range jobs {
 		what := j.c.Name + "  " + filepath.Join(j.dir, path.Base(j.t.From))
 		log.Printf("installing %s", what)
@@ -287,6 +315,9 @@ func uninstall(p *progress) error {
 			continue
 		}
 		os.Remove(it.path + ".old")
+	}
+	if err := removePacks(); err != nil {
+		failed = append(failed, err)
 	}
 	if len(failed) > 0 { // keep the record so uninstalling again can finish the job
 		return fmt.Errorf("close anything using %s, then uninstall again. %w", man.Product.Name, errors.Join(failed...))
@@ -417,13 +448,25 @@ func writeFrom(dst string, r io.Reader, perm fs.FileMode) error {
 	if cerr := w.Close(); err == nil {
 		err = cerr
 	}
-	if err == nil && os.Rename(tmp, dst) != nil {
-		os.Remove(dst + ".old")
-		os.Rename(dst, dst+".old")
-		err = os.Rename(tmp, dst)
+	if err == nil {
+		err = swapIn(tmp, dst)
 	}
 	if err != nil {
 		os.Remove(tmp)
+	}
+	return err
+}
+
+// swapIn puts tmp in dst's place, and leaves dst as it was when it cannot.
+func swapIn(tmp, dst string) error {
+	if os.Rename(tmp, dst) == nil {
+		return nil
+	}
+	os.Remove(dst + ".old")
+	moved := os.Rename(dst, dst+".old") == nil
+	err := os.Rename(tmp, dst)
+	if err != nil && moved {
+		os.Rename(dst+".old", dst)
 	}
 	return err
 }
@@ -561,6 +604,8 @@ func setUpdater(on bool) error {
 //
 // The manifest (updates url) is {"version": "0.5.0", "sha256": {"FSVR-Windows-Installer.exe": "…"}},
 // and the file is <folder of the manifest>/<version>/<asset name>. A file with no hash is refused.
+//
+// When the version is current it gets the sound packs that are missing or newer, so a pack needs no release.
 func checkUpdate() error {
 	st, err := loadState()
 	if err != nil {
@@ -585,6 +630,7 @@ func checkUpdate() error {
 	}
 	if !newer(latest.Version, st.Version) {
 		log.Printf("%s is current (latest %s)", st.Version, latest.Version)
+		syncPacks(func(int64, int64, string) {})
 		return nil
 	}
 	sum := latest.SHA256[want]

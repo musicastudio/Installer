@@ -18,6 +18,11 @@
   updates: the manifest the updater reads (see checkUpdate in install.go), never GitHub itself, and
   the setup it downloads and runs per OS with -silent. musica.studio writes the manifest from FSVR's
   releases and redirects the setups to them.
+
+  packs: the pack server and what it calls this product, and the folder the sound packs go in per OS
+  (see packs.go). On Windows that is the install folder, which every user can read and only an
+  administrator can change. Set required="true" once the product no longer has its sounds built in: the
+  last step then says "missing" when they could not be had, and a silent update waits for them.
 -->
 <installer>
   <product name="FSVR" version="0.5.0" publisher="musica.studio" id="studio.musica.fsvr"
@@ -28,6 +33,13 @@
     <asset os="darwin">FSVR-MacOS-Update</asset>
     <asset os="linux">FSVR-Linux-Installer</asset>
   </updates>
+
+  <packs url="https://musica.studio/packs/v1/" product="fsvr" required="false"
+         missing="FSVR is installed, but its sounds could not be downloaded. Check the internet connection and try again.">
+    <folder os="windows" to="${ProgramFiles}\musica.studio\FSVR\Packs"/>
+    <folder os="darwin" to="~/Library/Application Support/musica.studio/FSVR/Packs"/>
+    <folder os="linux" to="~/.local/share/musica.studio/FSVR/Packs"/>
+  </packs>
 
   <step type="box" button="install."/>
   <step type="licence" title="licence." button="next." file="product/LICENSE">
@@ -40,7 +52,9 @@
     These are the folders hosts scan by default.
   </step>
   <step type="options" title="options." button="install."/>
-  <step type="progress" title="installing."/>
+  <step type="progress" title="installing.">
+    Sounds come from musica.studio, which counts downloads per system and not who downloads.
+  </step>
   <step type="finish" title="installed." button="close." box="true">
     Rescan plug-ins in your host to find FSVR.
   </step>
@@ -92,6 +106,6 @@
   </component>
 
   <option id="updater" name="updater" icon="icons/updater.png" default="true" note="recommended">
-    Checks musica.studio at each login and quietly installs new releases.
+    Checks musica.studio at each login and quietly installs new releases and sounds.
   </option>
 </installer>
